@@ -16,9 +16,11 @@ export function moverCita({ cita: c, proveedor, nombreProveedor, fechaInicial, t
   const fecha = entrada({ type: 'date', min: hoy, value: fechaInicial || c.fecha });
   const hora = h('select', { 'aria-label': 'Horario' });
   const msg = h('p', { class: 'texto-suave' });
+  const esVol = c.bloques >= 2;
   const cargar = async () => {
-    vaciar(hora); msg.textContent = 'Buscando horarios libres…';
+    vaciar(hora); msg.className = 'texto-suave'; msg.textContent = 'Buscando horarios libres…';
     if (!fecha.value) return;
+    if (esVol && diaSemana(fecha.value) < 4) { msg.className = 'aviso-fuerte'; msg.textContent = 'Los proveedores de volumen solo se reciben jueves y viernes.'; return; }
     try {
       const filas = await api.disponibilidad(fecha.value, fecha.value);
       // Una cita de volumen necesita todos sus bloques seguidos libres
@@ -29,11 +31,44 @@ export function moverCita({ cita: c, proveedor, nombreProveedor, fechaInicial, t
       libres.forEach((x) => hora.append(h('option', { value: x.hora }, etiquetaHorario(x.hora, c.bloques))));
       const bloq = filas.find((x) => x.estado === 'bloqueado');
       msg.textContent = libres.length ? '' : bloq && filas.every((x) => x.estado === 'bloqueado') ? `Día bloqueado: ${bloq.motivo}` : filas.length ? 'No hay horarios libres ese día.' : 'El CEDIS no recibe ese día.';
-    } catch (e) { msg.textContent = e.message; }
+      if (!libres.length) msg.className = 'aviso-fuerte';
+    } catch (e) { msg.className = 'aviso-fuerte'; msg.textContent = e.message; }
   };
-  fecha.addEventListener('change', cargar); cargar();
-  modal({ titulo,
-    cuerpo: [h('p', {}, `${nombreProveedor} · ahora: ${mayus(etiquetaDia(c.fecha))}, ${rangoHora(c.hora, c.bloques)}`), nota ? h('p', { class: 'nota' }, nota) : null, campo('Nueva fecha', fecha), campo('Nuevo horario', hora), msg],
+  fecha.addEventListener('change', () => { marcarSugerida(null); cargar(); });
+
+  // Fechas sugeridas: primero los espacios que dejó libres una cancelación, luego los demás huecos
+  const sugeridas = h('div', { class: 'sugeridas' }, h('p', { class: 'texto-suave' }, 'Buscando fechas con espacio…'));
+  let botones = [];
+  const marcarSugerida = (btn) => botones.forEach((b) => b.classList.toggle('activa', b === btn));
+  const elegirSugerida = async (o, btn) => {
+    fecha.value = o.fecha; marcarSugerida(btn); await cargar();
+    hora.value = String(o.hora);
+  };
+  api.rpc('opciones_cambio', { p_cita: c.id }).then((filas) => {
+    vaciar(sugeridas);
+    const orden = [...filas].sort((a, b) => (a.origen === b.origen ? (a.fecha + a.hora < b.fecha + b.hora ? -1 : 1) : a.origen === 'cancelada' ? -1 : 1));
+    if (!orden.length) { sugeridas.append(h('p', { class: 'aviso-fuerte' }, `No encontré espacios libres en los próximos días para ${esVol ? 'un turno de volumen' : 'esta cita'}.`)); return; }
+    const pintar = (todos) => {
+      vaciar(sugeridas); botones = [];
+      sugeridas.append(h('p', { class: 'sugeridas-titulo' }, 'Fechas sugeridas', h('small', {}, ' toca una para elegirla')));
+      const lista = h('div', { class: 'sugeridas-lista' });
+      for (const o of (todos ? orden : orden.slice(0, 6))) {
+        const b = h('button', { type: 'button', class: `sugerida${o.origen === 'cancelada' ? ' sugerida-cancelada' : ''}`, onClick: () => elegirSugerida(o, b) },
+          h('strong', {}, mayus(etiquetaCorta(o.fecha))), h('span', {}, esVol ? nombreTurno(o.hora) : rangoHora(o.hora)),
+          o.origen === 'cancelada' ? h('em', { title: o.detalle ? `Lo dejó libre ${o.detalle}` : '' }, 'Se liberó') : null);
+        botones.push(b); lista.append(b);
+      }
+      sugeridas.append(lista);
+      if (!todos && orden.length > 6) sugeridas.append(h('button', { type: 'button', class: 'btn-mini', onClick: () => pintar(true) }, `Ver ${orden.length - 6} más`));
+      if (orden.some((o) => o.origen === 'cancelada')) sugeridas.append(h('p', { class: 'texto-chico texto-suave' }, '"Se liberó" = espacio que dejó libre una cita cancelada hace poco.'));
+    };
+    pintar(false);
+  }).catch(() => vaciar(sugeridas));
+
+  cargar();
+  modal({ titulo, ancho: true,
+    cuerpo: [h('p', {}, `${nombreProveedor} · ahora: ${mayus(etiquetaDia(c.fecha))}, ${rangoHora(c.hora, c.bloques)}`), nota ? h('p', { class: 'nota' }, nota) : null,
+      sugeridas, campo('Nueva fecha', fecha), campo('Nuevo horario', hora), msg],
     acciones: [{ texto: 'Cancelar', clase: 'btn btn-sec' }, { texto: textoBoton, onClick: async () => {
       if (!fecha.value || !hora.value) { aviso('Elige fecha y horario.', 'error'); return false; }
       await api.rpc('admin_mover_cita', { p_cita: c.id, p_fecha: fecha.value, p_hora: Number(hora.value) });

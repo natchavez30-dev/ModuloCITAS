@@ -92,6 +92,7 @@ try:
     def t7():
         login_pers(pa, 'nataly@issste.test', 'Principal-2026x'); expect(pa.locator('h1', has_text='Agenda')).to_be_visible(timeout=8000)
         expect(pa.locator('.sem-tablero')).to_be_visible(timeout=8000)   # en pantalla grande abre la semana
+        pa.locator('.agenda-nav input[type=date]').fill(str(jue)); time.sleep(.9)   # la semana de la cita de prueba (puede no ser la actual)
         expect(pa.locator('.sem-pendiente').first).to_be_visible(timeout=8000)
         assert pa.locator('.sem-confirmada').count() >= 1 and 'Turno tarde' in pa.locator('.sem-confirmada').first.inner_text()
         assert pa.locator('.sem-col').count() == 5 and '17:00 – 19:00' not in pa.locator('.sem-col').nth(3).inner_text() + pa.locator('.sem-col').nth(4).inner_text(), 'jueves y viernes no tienen horario de 17:00'
@@ -200,8 +201,9 @@ try:
         pm.click('a:has-text("Mis citas")'); time.sleep(.6)
         pm.locator('.seccion-confirmadas button:has-text("Solicitar cambio")').first.click()
         pm.locator('.modal textarea').fill('Se descompuso el camión')
-        pm.locator('.modal input[type=date]').fill(str(prox(1, 8)))
-        expect(pm.locator('.modal select option').first).to_be_attached(timeout=8000); time.sleep(.4)
+        expect(pm.locator('.modal select').first.locator('option').nth(1)).to_be_attached(timeout=8000)   # fechas válidas ofrecidas por el servidor
+        pm.locator('.modal select').first.select_option(index=1); time.sleep(.4)
+        expect(pm.locator('.modal select').nth(1).locator('option').first).to_be_attached(timeout=8000)
         pm.click('.modal button:has-text("Enviar solicitud")'); expect(pm.locator('.aviso', has_text='Solicitud enviada')).to_be_visible(timeout=8000)
     paso('el proveedor pide cambio con fecha y horario; el día con cita muestra sus datos', t15b)
     def t15c():

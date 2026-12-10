@@ -367,3 +367,48 @@ select[size] { min-height: 8rem; }
 .tabla-reporte tbody tr:nth-child(even) { background: #fafbfc; } .tabla-reporte .td-prov { font-weight: 600; } .tabla-reporte .td-ok { color: var(--ok); font-weight: 700; } .tabla-reporte .td-gris { color: var(--suave); }
 .tabla-reporte td:nth-child(n+5) { font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .registro { flex-direction: column; gap: .3rem; } .registro-hora { width: auto; align-self: flex-start; padding: .1rem .6rem; } .bloque-hora { flex-wrap: wrap; } }
+
+/* ---- Avisos que no pasan desapercibidos y fechas sugeridas al mover una cita ---- */
+.aviso-fuerte { display: flex; flex-direction: column; gap: .15rem; background: #fff4d6; border: 1px solid #e3c36b; border-left: 6px solid #c28a00; color: #5a3f00; border-radius: 10px; padding: .75rem .9rem; margin: .7rem 0; font-size: 1rem; line-height: 1.4; }
+.aviso-fuerte strong { font-size: 1.05rem; }
+.sugeridas { margin: .6rem 0 .9rem; padding: .75rem; background: #faf7f8; border: 1px solid var(--borde); border-radius: 12px; }
+.sugeridas-titulo { margin: 0 0 .5rem; font-weight: 800; color: var(--guinda-osc); } .sugeridas-titulo small { font-weight: 400; color: var(--suave); }
+.sugeridas-lista { display: flex; flex-wrap: wrap; gap: .45rem; }
+.sugerida { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .05rem; border: 1px solid var(--borde); background: #fff; border-radius: 10px; padding: .4rem .75rem; cursor: pointer; text-align: left; min-height: 46px; line-height: 1.25; }
+.sugerida strong { font-size: .95rem; } .sugerida span { font-size: .82rem; color: var(--suave); }
+.sugerida em { font-style: normal; font-size: .7rem; font-weight: 800; color: #fff; background: var(--ok); border-radius: 999px; padding: .05rem .55rem; margin-top: .2rem; }
+.sugerida-cancelada { border-color: var(--ok); background: var(--ok-claro); }
+.sugerida:hover { border-color: var(--guinda); } .sugerida.activa { border-color: var(--guinda); box-shadow: 0 0 0 3px var(--guinda-claro); background: #fff; }
+.sugeridas .btn-mini { margin-top: .5rem; }
+
+/* ---- Celular: tamaños más compactos (todo lo que usa rem se reduce) ---- */
+@media (max-width: 600px) {
+  html { font-size: 14.5px; } body { font-size: 14.5px; }
+  .cabecera > *, .menu > *, .pagina-cab > * { min-width: 0; }
+  .logo-cab { height: auto; max-height: 32px; max-width: 100%; }
+  .cabecera { padding: .35rem .7rem; gap: .25rem .5rem; }
+  .cabecera-titulo strong { font-size: .95rem; } .cabecera-titulo span { display: none; }
+  .avatar { width: 32px; height: 32px; font-size: .85rem; } .usuario-chip { min-height: 40px; padding: .15rem .45rem .15rem .2rem; }
+  .menu { padding: .3rem .5rem; gap: .4rem; }
+  .menu-enlace { padding: .4rem .75rem; font-size: .92rem; gap: .3rem; } .menu-enlace svg { width: 16px; height: 16px; }
+  .btn-actualizar { min-height: 36px; padding: .2rem .55rem; }
+  .contenido { padding: .6rem .6rem 1.6rem; }
+  .pagina-cab { gap: .6rem; margin: .1rem 0 .7rem; } .pagina-icono { width: 36px; height: 36px; border-radius: 10px; } .pagina-icono svg { width: 20px; height: 20px; }
+  .pagina-titulo { font-size: 1.25rem; } .pagina-eyebrow { font-size: .62rem; letter-spacing: .1em; }
+  h2 { font-size: 1.05rem; margin: .9rem 0 .4rem; }
+  .btn { min-height: 40px; padding: .35rem .9rem; font-size: .95rem; }
+  input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=tel], input[type=search], select, textarea { font-size: 16px; min-height: 42px; }   /* 16 px evita el zoom automático del celular */
+  .tarjeta { padding: .75rem; margin: .5rem 0; }
+  .modal { padding: .9rem; } .modal-titulo { font-size: 1.1rem; } .modal-acciones { margin-top: .7rem; }
+  .dia { min-width: 78px; padding: .45rem .4rem; } .dia-num { font-size: 1.35rem; } .dia-nombre { font-size: .66rem; } .dia-estado { font-size: .7rem; }
+  .panel-dia { padding: .8rem; } .panel-dia-titulo { font-size: 1.05rem; gap: .6rem; margin-bottom: .6rem; }
+  .bloque-hora { padding: .5rem .7rem; min-height: 46px; margin: .35rem 0; } .bloque-hora .btn { min-height: 38px; padding: .3rem .9rem; }
+  .mi-cita { padding: .8rem; } .mi-cita-horario { font-size: 1.15rem; }
+  .agenda-barra { gap: .5rem .7rem; margin-bottom: .6rem; }
+  .segmento button { padding: .35rem 1rem; min-height: 36px; } .agenda-nav .btn, .agenda-nav input { min-height: 38px; }
+  .sem-num { font-size: 1.3rem; width: 2.3rem; height: 2.3rem; } .sem-cab { padding: .6rem .7rem; }
+  .cifra strong { font-size: 1.5rem; }
+  .bit-titulo { font-size: 1rem; } .bit-campo dt { font-size: .74rem; } .bit-campo dd { font-size: .95rem; }
+  .sugerida { padding: .35rem .6rem; min-height: 42px; }
+  .aviso-fuerte { padding: .65rem .75rem; font-size: .95rem; } .aviso-fuerte strong { font-size: 1rem; }
+}

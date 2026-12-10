@@ -3,7 +3,6 @@ import { camposCita, resumenCita } from '../formcita.js';
 import { campo, entrada, confirmar } from '../ui.js';
 import * as api from '../api.js';
 import { descargarComprobante } from '../documentos.js';
-import { horasLibres } from '../horarios.js';
 import { hoyMX, sumarDias, etiquetaDia, etiquetaCorta, nombreDia, mayus, rangoHora, etiquetaHorario, diaSemana } from '../fechas.js';
 
 const ETQ_ESTADO = { confirmada: 'Confirmada', pendiente: 'Por confirmar', cancelada: 'Cancelada', no_entrego: 'No entregó' };
@@ -29,8 +28,9 @@ export async function vistaAgendar(raiz, ctx) {
   const hoy = hoyMX();
   const desde = sumarDias(hoy, config.dias_min_anticipacion), hasta = sumarDias(hoy, config.dias_max_anticipacion);
   const { filas, mias } = await api.vistaAgendar(desde, hasta);
+  const esVolumenTipo = perfil.tipo === 'volumen';   // los de volumen solo ven jueves y viernes
   const dias = new Map();
-  for (const f of filas) { if (!dias.has(f.fecha)) dias.set(f.fecha, []); dias.get(f.fecha).push(f); }
+  for (const f of filas) { if (esVolumenTipo && diaSemana(f.fecha) < 4) continue; if (!dias.has(f.fecha)) dias.set(f.fecha, []); dias.get(f.fecha).push(f); }
   const activas = mias.filter((c) => (c.estado === 'confirmada' || c.estado === 'pendiente') && c.fecha >= hoy).length;
   const esBasico = perfil.tipo === 'basico';
   const esVolumen = perfil.tipo === 'volumen';
@@ -91,8 +91,8 @@ export async function vistaAgendar(raiz, ctx) {
     cuerpoDia.append(h('h2', { class: 'panel-dia-titulo' }, h('span', { class: 'panel-dia-fecha' }, bloqueFecha(elegido)), mayus(etiquetaDia(elegido))));
     if (porTurnos) cuerpoDia.append(h('p', { class: 'texto-suave' }, 'Los proveedores de volumen agendan por turno: mañana (9:00 a 13:00) o tarde (13:00 a 17:00).'));
     const motivos = [...new Set(slots.filter((s) => s.estado === 'no_disponible' && s.motivo).map((s) => s.motivo))];
-    if (!slots.some((s) => s.estado === 'libre') && motivos.length) cuerpoDia.append(h('p', { class: 'nota' }, motivos[0]));
-    if (slots.every((s) => s.estado === 'bloqueado')) cuerpoDia.append(h('p', { class: 'nota' }, `Día no disponible: ${slots[0].motivo}`));
+    if (!slots.some((s) => s.estado === 'libre') && motivos.length) cuerpoDia.append(h('div', { class: 'aviso-fuerte', role: 'alert' }, h('strong', {}, 'No hay horarios disponibles'), h('span', {}, motivos[0])));
+    if (slots.every((s) => s.estado === 'bloqueado')) cuerpoDia.append(h('div', { class: 'aviso-fuerte', role: 'alert' }, h('strong', {}, 'Día no disponible'), h('span', {}, 'El CEDIS no recibe citas ese día.')));
     if (esSolicitud(elegido) && slots.some((x) => x.estado === 'libre')) {
       cuerpoDia.append(h('p', { class: 'nota' }, 'Jueves y viernes son días de proveedores de volumen. Si pides este día, tu cita queda "por confirmar" y el CEDIS te responde. Mientras tanto el horario queda apartado para ti.'));
     }
@@ -166,32 +166,43 @@ export async function vistaMisCitas(raiz, ctx) {
   const porConfirmar = citas.filter((c) => c.estado === 'pendiente').sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
   const historial = citas.filter((c) => !proximas.includes(c) && !porConfirmar.includes(c)).sort((a, b) => (a.fecha + a.hora < b.fecha + b.hora ? 1 : -1));
 
-  function pedirCambio(c) {
+  async function pedirCambio(c) {
+    // Solo se ofrecen fechas a las que esa cita sí se puede mover (misma regla que al agendar)
+    let opciones;
+    try { opciones = await api.rpc('opciones_cambio', { p_cita: c.id }); } catch (e) { aviso(e.message, 'error'); return; }
+    const porFecha = new Map();
+    for (const o of opciones) { if (!porFecha.has(o.fecha)) porFecha.set(o.fecha, []); porFecha.get(o.fecha).push(o.hora); }
+    const esVol = c.bloques >= 2;
     const motivo = h('textarea', { rows: 3, maxlength: 500, placeholder: 'Ej. Se descompuso el camión' });
-    const fecha = entrada({ type: 'date', min: sumarDias(hoy, 1) });
+    const fecha = h('select', { 'aria-label': 'Fecha que prefieres' }, h('option', { value: '' }, 'Sin preferencia: que el CEDIS me proponga una fecha'),
+      [...porFecha.keys()].map((f) => h('option', { value: f }, mayus(etiquetaDia(f)))));
     const hora = h('select', { 'aria-label': 'Horario que prefieres' });
-    const msg = h('p', { class: 'texto-suave' });
-    const cargarHoras = async () => {
-      vaciar(hora); msg.textContent = '';
-      if (!fecha.value) { hora.disabled = true; return; }
-      msg.textContent = 'Buscando horarios libres…';
-      try {
-        const r = await horasLibres(fecha.value, c.bloques, ctx.config.turnos_volumen ?? [9, 13]);
-        r.horas.forEach((x) => hora.append(h('option', { value: x }, etiquetaHorario(x, c.bloques))));
-        hora.disabled = !r.horas.length; msg.textContent = r.mensaje;
-      } catch (e) { msg.textContent = e.message; }
-    };
-    hora.disabled = true; fecha.addEventListener('change', cargarHoras);
+    const campoHora = campo(esVol ? 'Turno que prefieres' : 'Horario que prefieres', hora);
+    campoHora.hidden = true;
+    const dias = ctx.config.dias_max_anticipacion;
+    const sinOpciones = porFecha.size === 0
+      ? h('div', { class: 'aviso-fuerte', role: 'alert' }, h('strong', {}, 'No hay fechas disponibles por ahora'),
+          h('span', {}, `En los próximos ${dias} días no hay lugar para mover esta cita${esVol ? ' (jueves y viernes, por turno)' : ''}. Puedes enviar la solicitud sin elegir fecha y el CEDIS te propondrá una.`))
+      : null;
+    fecha.disabled = porFecha.size === 0;
+    fecha.addEventListener('change', () => {
+      vaciar(hora);
+      const hs = porFecha.get(fecha.value) ?? [];
+      hs.forEach((x) => hora.append(h('option', { value: x }, etiquetaHorario(x, c.bloques))));
+      campoHora.hidden = !hs.length;
+    });
     modal({
       titulo: 'Solicitar cambio de cita',
-      cuerpo: [h('p', {}, `Cita actual: ${mayus(etiquetaDia(c.fecha))} · ${rangoHora(c.hora, c.bloques)}`),
-        campo('Motivo', motivo), campo('Fecha que prefieres (opcional)', fecha), campo('Horario que prefieres', hora), msg,
+      cuerpo: [h('p', {}, `Cita actual: ${mayus(etiquetaDia(c.fecha))} · ${etiquetaHorario(c.hora, c.bloques)}`),
+        campo('Motivo', motivo),
+        esVol ? h('p', { class: 'nota' }, 'Como proveedor de volumen, solo puedes cambiar a un jueves o viernes, por turno (mañana o tarde).') : null,
+        sinOpciones, campo('Fecha que prefieres (opcional)', fecha), campoHora,
         h('p', { class: 'texto-suave' }, 'Solo el CEDIS puede mover citas. Si el día y horario que elijas están disponibles, el CEDIS podrá aceptar tu cambio directamente; si no, te propondrá otra opción.')],
       acciones: [{ texto: 'Cancelar', clase: 'btn btn-sec' }, {
         texto: 'Enviar solicitud',
         onClick: async () => {
           if (motivo.value.trim().length < 3) { aviso('Escribe el motivo del cambio.', 'error'); return false; }
-          if (fecha.value && !hora.value) { aviso('Elige un horario disponible para esa fecha, o quita la fecha.', 'error'); return false; }
+          if (fecha.value && !hora.value) { aviso('Elige un horario disponible para esa fecha, o deja la fecha sin preferencia.', 'error'); return false; }
           await api.rpc('solicitar_reprogramacion', { p_cita: c.id, p_motivo: motivo.value.trim(), p_fecha_preferida: fecha.value || null, p_hora_preferida: fecha.value ? Number(hora.value) : null });
           aviso('Solicitud enviada al CEDIS.'); await vistaMisCitas(raiz, ctx);
         } }],

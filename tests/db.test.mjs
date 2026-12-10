@@ -111,13 +111,13 @@ await test('día lleno: 5 básicos ocupan los 5 horarios y el siguiente no cabe'
 
 console.log('\n[2] Ventana de anticipación, fines de semana y bloqueos');
 await limpiar();
-await test('no se puede agendar el mismo día ni en el pasado', async () => {
+await test('no se puede agendar en el pasado (ayer), y hoy solo en horarios que no han empezado', async () => {
   const hoy = new Date(F.hoy);
-  const d = new Date(hoy); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-  // hoy (si es laborable) → anticipación insuficiente
-  if (d.getTime() === hoy.getTime()) await falla(como(ids.b1, (q) => q(SQL_AGENDAR, [L(hoy), 9])), 'anticipación');
   const ayer = new Date(hoy); ayer.setDate(ayer.getDate() - 1);
-  await falla(como(ids.b1, (q) => q(SQL_AGENDAR, [L(ayer), 9])), 'anticipación');
+  await falla(como(ids.b1, (q) => q(SQL_AGENDAR, [L(ayer), 9])), 'fecha pasada');
+  // hoy: con la hora de las 9:00 ya pasada (se evalúa a las 14:00 de México) el horario no se acepta
+  const r = await sup(`select public.citas_evaluar($1, $2::date, 9::smallint, $3::timestamptz) as m`, [ids.b1, L(hoy), L(hoy) + ' 14:00-06']);
+  if (hoy.getDay() !== 0 && hoy.getDay() !== 6) igual(r.rows[0].m, 'Ese horario ya pasó.');
 });
 await test('más de 14 días de anticipación es rechazado', async () => {
   const lejos = new Date(F.hoy); lejos.setDate(lejos.getDate() + 15);
@@ -616,6 +616,61 @@ await test('un bloqueo vencido se libera solo', async () => {
 await test('solo service_role puede usar el control de intentos', async () => {
   await falla(como(ids.b1, (q) => q(`select * from public.login_intentar('x', 5, 900, 900)`)), 'permission denied');
   await falla(como(ids.principal, (q) => q(`select public.login_exito('x')`)), 'permission denied');
+});
+
+console.log('\n[9] Cambiar citas (volumen) y opciones de cambio');
+await limpiar();
+const diaSem = (iso) => new Date(iso + 'T12:00:00').getDay();
+await test('un volumen solo recibe opciones de jueves/viernes por turno, sin repetir su cita actual', async () => {
+  await como(ids.v1, (q) => q(SQL_AGENDAR, [L(jue), 9]));
+  const { rows: [c] } = await sup(`select id from public.citas where proveedor_id=$1`, [ids.v1]);
+  const r = await como(ids.v1, (q) => q('select * from public.opciones_cambio($1)', [c.id]));
+  ok(r.rows.length > 0, 'debe haber opciones');
+  for (const o of r.rows) {
+    ok([4, 5].includes(diaSem(L(o.fecha))), 'solo jueves y viernes: ' + L(o.fecha));
+    ok([9, 13].includes(o.hora), 'solo turnos 9 y 13');
+    ok(!(L(o.fecha) === L(jue) && o.hora === 9), 'no repite su cita actual');
+    igual(o.bloques, 2);
+  }
+  ok(r.rows.some((o) => L(o.fecha) === L(vie)), 'el viernes aparece');
+});
+await test('la propia cita no cuenta contra el máximo de citas activas al cambiarla', async () => {
+  const { rows: [c] } = await sup(`select id from public.citas where proveedor_id=$1`, [ids.v1]);
+  const extra = new Date(F.sig(4, 2)); extra.setDate(extra.getDate() + 7);
+  const extra2 = new Date(extra); extra2.setDate(extra2.getDate() + 1);
+  for (const d of [extra, extra2]) await sup(`insert into public.citas (proveedor_id, fecha, hora, bloques, estado, creado_por) values ($1,$2,13,2,'confirmada',$1)`, [ids.v1, L(d)]);
+  const r = await como(ids.v1, (q) => q('select * from public.opciones_cambio($1)', [c.id]));
+  ok(r.rows.length > 0, 'con 3 citas activas todavía puede cambiar una de ellas');
+  await sup(`delete from public.citas where proveedor_id=$1 and id <> $2`, [ids.v1, c.id]);
+});
+await test('el administrador ve marcado el espacio que dejó una cancelación reciente', async () => {
+  const { rows: [c] } = await sup(`select id from public.citas where proveedor_id=$1`, [ids.v1]);
+  await como(ids.v2, (q) => q(SQL_AGENDAR, [L(vie), 13]));
+  const { rows: [c2] } = await sup(`select id from public.citas where proveedor_id=$1`, [ids.v2]);
+  await como(ids.admin2, (q) => q(`select * from public.admin_cancelar_cita($1, 'prueba')`, [c2.id]));
+  const r = await como(ids.admin2, (q) => q('select * from public.opciones_cambio($1)', [c.id]));
+  const marcada = r.rows.find((o) => L(o.fecha) === L(vie) && o.hora === 13);
+  ok(marcada && marcada.origen === 'cancelada', 'el viernes 13:00 aparece como espacio liberado');
+  ok(marcada.detalle, 'trae el nombre del proveedor que canceló');
+  const rp = await como(ids.v1, (q) => q('select * from public.opciones_cambio($1)', [c.id]));
+  ok(rp.rows.every((o) => o.origen === 'libre' && o.detalle === null), 'el proveedor no ve quién canceló');
+});
+await test('el administrador no puede mover ni crear una cita de volumen de lunes a miércoles', async () => {
+  const { rows: [c] } = await sup(`select id from public.citas where proveedor_id=$1`, [ids.v1]);
+  await falla(como(ids.admin2, (q) => q(`select * from public.admin_mover_cita($1,$2::date,9::smallint)`, [c.id, L(lun)])), 'jueves y viernes');
+  await falla(como(ids.admin2, (q) => q(`select * from public.admin_crear_cita($1,$2::date,9::smallint)`, [ids.v3, L(mar)])), 'jueves y viernes');
+  await como(ids.admin2, (q) => q(`select * from public.admin_mover_cita($1,$2::date,13::smallint)`, [c.id, L(vie)]));
+});
+await test('opciones_cambio: otro proveedor no puede ver las de una cita ajena; el directivo no puede', async () => {
+  const { rows: [c] } = await sup(`select id from public.citas where proveedor_id=$1`, [ids.v1]);
+  await falla(como(ids.b1, (q) => q('select * from public.opciones_cambio($1)', [c.id])), 'no encontrada');
+  await falla(como(ids.directivo, (q) => q('select * from public.opciones_cambio($1)', [c.id])), 'No autorizado');
+});
+await test('un básico: el administrador solo ve opciones de lunes a miércoles', async () => {
+  await como(ids.b1, (q) => q(SQL_AGENDAR, [L(mar), 9]));
+  const { rows: [c] } = await sup(`select id from public.citas where proveedor_id=$1 and estado<>'cancelada'`, [ids.b1]);
+  const r = await como(ids.admin2, (q) => q('select * from public.opciones_cambio($1)', [c.id]));
+  ok(r.rows.length > 0 && r.rows.every((o) => [1, 2, 3].includes(diaSem(L(o.fecha)))), 'solo lunes a miércoles');
 });
 
 console.log(`\nResultado: ${pasadas} pasaron, ${falladas} fallaron`);
