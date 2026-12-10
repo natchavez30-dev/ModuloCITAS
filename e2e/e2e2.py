@@ -182,7 +182,7 @@ try:
 
     # ---- 4. El proveedor no ve motivos de bloqueo ----
     def t14():
-        pm.click('button:has-text("Actualizar")'); time.sleep(1); elegir_dia(pm, vie)
+        pm.locator('.btn-actualizar:visible, .btn-actualizar-cab:visible').first.click(); time.sleep(1); elegir_dia(pm, vie)
         pm.screenshot(path='shots2/basico_viernes_bloqueo.png')
         txt = pm.locator('.tarjeta').inner_text()
         assert 'Mantenimiento' not in txt and 'tráileres' not in txt, txt

@@ -673,6 +673,34 @@ await test('un básico: el administrador solo ve opciones de lunes a miércoles'
   ok(r.rows.length > 0 && r.rows.every((o) => [1, 2, 3].includes(diaSem(L(o.fecha)))), 'solo lunes a miércoles');
 });
 
+console.log('\n[10] Limpiar datos de prueba');
+await test('solo el administrador principal puede contar o limpiar', async () => {
+  for (const uid of [ids.admin2, ids.b1]) {
+    await falla(como(uid, (q) => q('select public.contar_datos_prueba()')), 'No autorizado');
+    await falla(como(uid, (q) => q(`select public.limpiar_datos_prueba('LIMPIAR')`)), 'No autorizado');
+  }
+});
+await test('sin escribir LIMPIAR no borra nada', async () => {
+  const antes = (await sup('select count(*)::int n from public.auditoria')).rows[0].n;
+  await falla(como(ids.principal, (q) => q(`select public.limpiar_datos_prueba('hola')`)), 'LIMPIAR');
+  igual((await sup('select count(*)::int n from public.auditoria')).rows[0].n, antes);
+});
+await test('limpia citas, solicitudes, bloqueos y bitácora, conserva usuarios, config y feriados, y deja una línea de la limpieza', async () => {
+  const usuarios = (await sup('select count(*)::int n from public.perfiles')).rows[0].n;
+  const fer = (await sup('select count(*)::int n from public.feriados')).rows[0].n;
+  const cuenta = await como(ids.principal, (q) => q('select public.contar_datos_prueba() c'));
+  ok(cuenta.rows[0].c.citas > 0, 'había citas');
+  const r = await como(ids.principal, (q) => q(`select public.limpiar_datos_prueba(' limpiar ') r`));
+  ok(r.rows[0].r.citas > 0);
+  for (const t of ['citas', 'citas_solicitudes', 'bloqueos', 'bloqueos_horas', 'cupos_dia']) igual((await sup(`select count(*)::int n from public.${t}`)).rows[0].n, 0, t);
+  const { rows } = await sup('select accion from public.auditoria');
+  igual(rows.length, 1); igual(rows[0].accion, 'LIMPIEZA');
+  igual((await sup('select count(*)::int n from public.perfiles')).rows[0].n, usuarios);
+  igual((await sup('select count(*)::int n from public.feriados')).rows[0].n, fer);
+  ok((await sup('select count(*)::int n from public.citas_config')).rows[0].n === 1);
+  await falla(sup('delete from public.auditoria'), 'no se puede modificar');
+});
+
 console.log(`\nResultado: ${pasadas} pasaron, ${falladas} fallaron`);
 if (falladas) { console.log('Fallaron:\n - ' + fallos.join('\n - ')); }
 await pool.end();

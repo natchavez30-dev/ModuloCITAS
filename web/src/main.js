@@ -86,6 +86,9 @@ function montarCascaron() {
     if (chipUsuario.getAttribute('aria-expanded') === 'true') cerrarMenu();
     else abrirMenu(chipUsuario, [{ info: ctx.perfil.nombre }, { info: ETQ_ROL[ctx.rol] }, { texto: 'Cerrar sesión', icono: 'salir', onClick: () => salir() }]);
   });
+  // En celular el botón de actualizar vive en la cabecera (la barra de abajo es solo para navegar)
+  const botonActualizarCab = h('button', { type: 'button', class: 'btn-icono btn-actualizar-cab', 'aria-label': 'Actualizar', title: 'Actualizar' }, icono('actualizar', 20));
+  botonActualizarCab.addEventListener('click', () => botonActualizar.click());
   const cabPagina = h('div', { class: 'pagina-cab' });
   const textoAviso = h('span', {}, 'Hay información más reciente.');
   const avisoDatos = h('div', { class: 'aviso-datos', role: 'status', hidden: true }, textoAviso,
@@ -96,10 +99,16 @@ function montarCascaron() {
     h('header', { class: 'cabecera' },
       h('img', { src: 'logo.png', alt: 'ISSSTE · SUPERISSSTE', class: 'logo-cab' }),
       h('div', { class: 'cabecera-titulo' }, h('strong', {}, 'Módulo de Citas CEDIS'), h('span', {}, 'Abasto · Entregas de proveedores')),
-      h('div', { class: 'cabecera-usuario' }, chipUsuario)),
+      h('div', { class: 'cabecera-usuario' }, botonActualizarCab, chipUsuario)),
     h('nav', { class: 'menu', 'aria-label': 'Secciones' }, h('div', { class: 'menu-lista' }, enlaces), h('div', { class: 'menu-der' }, lectura, botonActualizar)),
     contenido, pie);
 
+  // Cada celda guarda el título de su columna: en celular las tablas se muestran como tarjetas
+  const etiquetarTablas = () => contenido.querySelectorAll('table').forEach((t) => {
+    const cab = [...t.querySelectorAll('thead th')].map((x) => x.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (cab[i] && !td.dataset.label) td.dataset.label = cab[i]; if (td.textContent.trim() === '—') td.dataset.vacio = '1'; }));
+  });
+  new MutationObserver(etiquetarTablas).observe(contenido, { childList: true, subtree: true });
   ctx.recargar = () => mostrarRuta();
   ctx.refrescarInsignias = async () => {
     if (ctx?.rol === 'proveedor') return;
