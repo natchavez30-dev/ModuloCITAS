@@ -27,7 +27,8 @@ with sync_playwright() as p:
     def ctx():
         c = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         return c.new_page()
-    def shot(pg, n): pg.wait_for_timeout(500); pg.screenshot(path=f'{OUT}/{n}.png', full_page=True)
+    def shot(pg, n):
+        pg.wait_for_timeout(500); print(n, 'ancho', pg.evaluate('document.documentElement.scrollWidth'), [e for e in pg.evaluate("[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>392).slice(0,4).map(e=>e.className+'|'+e.tagName)")]); pg.screenshot(path=f'{OUT}/{n}.png', full_page=True)
     pg = ctx(); pg.goto(URL); shot(pg, '01_login')
     pg.fill('#usuario-prov', 'Lácteos'); pg.click('#sugerencias li:text-is("Lácteos del Valle")'); pg.fill('#password', 'Proveedor-2026x'); pg.click('button[type=submit]')
     expect(pg.locator('.pagina-titulo')).to_be_visible(timeout=8000); shot(pg, '02_prov_agendar')
@@ -43,6 +44,11 @@ with sync_playwright() as p:
         pa.locator('button:has-text("Sugerir fecha")').first.click(); pa.wait_for_timeout(1200); shot(pa, '16_admin_modal_sugerir')
     pa.keyboard.press('Escape'); pa.goto(URL + '#/agenda'); pa.wait_for_timeout(800)
     pa.locator('.segmento button:has-text("Semana")').click(); pa.wait_for_timeout(800); shot(pa, '17_admin_agenda_semana')
+    pa.goto(URL + '#/agenda'); pa.wait_for_timeout(800)
+    pa.locator('.segmento button:has-text("Día")').click(); pa.wait_for_timeout(600)
+    pa.locator('.agenda-nav input[type=date]').fill(str(jue)); pa.wait_for_timeout(900); shot(pa, '18_admin_dia_jueves')
+    if pa.locator('button:has-text("Detalle y acciones")').count():
+        pa.locator('button:has-text("Detalle y acciones")').first.click(); pa.wait_for_timeout(800); shot(pa, '19_admin_detalle')
     b.close()
 srv.terminate()
 print('listo')

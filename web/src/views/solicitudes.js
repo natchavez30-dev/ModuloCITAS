@@ -77,7 +77,7 @@ export async function vistaSolicitudes(raiz, ctx) {
   };
   const vacio = (t) => h('p', { class: 'texto-suave' }, t);
   llenar(raiz,
-    esAdmin ? h('p', { class: 'texto-suave' }, 'Aquí llegan las solicitudes de proveedores básicos para jueves o viernes (días de volumen) y los cambios que piden los proveedores sobre una cita ya agendada. Mientras las resuelves, el horario queda apartado.') : null,
+    esAdmin ? h('p', { class: 'texto-suave intro' }, 'Solicitudes de básicos para jueves o viernes y cambios de cita que piden los proveedores.') : null,
     seccion('por-confirmar', 'Citas por confirmar', porConfirmar.length, 'Proveedores básicos que piden jueves o viernes. Confirma o rechaza.',
       porConfirmar.length ? porConfirmar.map(tarjetaConfirmar) : vacio('No hay citas por confirmar.')),
     seccion('cambios', 'Cambios de cita pendientes', pend.length, esAdmin ? 'Los proveedores no pueden mover sus citas solos. Acepta la fecha y el horario que piden, sugiere otra fecha o rechaza el cambio con un motivo.' : null,

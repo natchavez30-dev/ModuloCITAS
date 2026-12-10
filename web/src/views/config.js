@@ -10,7 +10,7 @@ export async function vistaConfig(raiz, ctx) {
   const activas = num(c.max_citas_activas, 1, 20);
   const guardar = h('button', { type: 'submit', class: 'btn' }, 'Guardar configuración');
   const form = h('form', { class: 'tarjeta', novalidate: true },
-    h('p', { class: 'texto-suave' }, 'Los cambios aplican a las citas nuevas. Las citas ya agendadas no se modifican.'),
+    h('p', { class: 'texto-suave intro' }, 'Los cambios aplican a las citas nuevas. Las citas ya agendadas no se modifican.'),
     h('div', { class: 'rejilla-campos' },
       campo('Horarios de inicio (horas separadas por coma)', horas, 'Cada bloque dura 2 horas. Ej. 9, 11, 13, 15, 17'),
       campo('Cupo de básicos (lunes a miércoles)', basicos), campo('Cupo de volumen (jueves y viernes)', volumen, 'Cada proveedor de volumen ocupa 2 bloques seguidos (4 horas).'),

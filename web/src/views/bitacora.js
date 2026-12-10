@@ -114,7 +114,7 @@ export async function vistaBitacora(raiz, ctx, estado = { desde: sumarDias(hoyMX
   texto.addEventListener('input', () => { estado.texto = texto.value; pintar(); clearTimeout(temporizador); temporizador = setTimeout(() => cargar(true), 400); });
   mas.addEventListener('click', () => cargar(false));
   llenar(raiz,
-    h('p', { class: 'texto-suave' }, 'Registro automático de quién hizo cada cambio. No se puede modificar ni borrar. Los filtros se aplican solos al cambiarlos.'),
+    h('p', { class: 'texto-suave intro' }, 'Registro automático de cambios. No se puede modificar ni borrar.'),
     h('div', { class: 'barra-herramientas barra-filtros' }, campo('Desde', desde), campo('Hasta', hasta), campo('Acción', accion), campo('Buscar', texto)), cuenta, lista, mas);
   await cargar(true);
 }

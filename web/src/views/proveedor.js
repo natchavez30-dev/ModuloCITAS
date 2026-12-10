@@ -150,7 +150,7 @@ export async function vistaAgendar(raiz, ctx) {
   }
 
   llenar(raiz, 
-    h('p', { class: 'texto-suave' }, `Puedes agendar desde ${etiquetaDia(desde)} hasta ${etiquetaDia(hasta)}. Citas activas: ${activas} de ${config.max_citas_activas}.`),
+    h('p', { class: 'texto-suave intro' }, `Puedes agendar desde ${etiquetaDia(desde)} hasta ${etiquetaDia(hasta)}. Citas activas: ${activas} de ${config.max_citas_activas}.`),
     tira, cuerpoDia);
   pintar();
 }
