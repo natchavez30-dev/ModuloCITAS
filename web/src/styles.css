@@ -538,3 +538,9 @@ select[size] { min-height: 8rem; }
   .rejilla-campos { grid-template-columns: 1fr 1fr; gap: .2rem .7rem; } .rejilla-campos > :first-child { grid-column: 1 / -1; }
   .rejilla-campos .campo label { font-size: .8rem; } .rejilla-campos .ayuda, .rejilla-campos small { font-size: .72rem; }
 }
+@media (max-width: 700px) {
+  .pagina-cab { display: flex; align-items: center; gap: .65rem; margin: .2rem 0 .8rem; padding: .55rem .7rem; background: #fff; border-radius: 14px; border-left: 6px solid var(--guinda); box-shadow: var(--sombra); }
+  .pagina-icono { display: grid; width: 40px; height: 40px; border-radius: 11px; } .pagina-icono svg { width: 22px; height: 22px; }
+  .pagina-eyebrow { display: block; font-size: .62rem; letter-spacing: .12em; line-height: 1.2; }
+  .pagina-titulo { font-size: 1.45rem; font-weight: 800; color: var(--guinda); line-height: 1.15; }
+}
