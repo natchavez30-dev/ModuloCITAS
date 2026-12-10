@@ -74,13 +74,15 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const PEPPER = Deno.env.get('LOGIN_PEPPER') ?? '';
 const ORIGEN = Deno.env.get('ALLOWED_ORIGIN') ?? '';
+// Además del sitio oficial, se permite la vista previa de la rama "main" (para probar cambios).
+const ORIGENES = [ORIGEN, 'https://main--modulocitasproveedoressuperissste.netlify.app'].filter(Boolean);
 
 const MAX_CUERPO = 4000;
 const ERROR_GENERICO = 'Usuario o contraseña incorrectos.';
 
 function cabeceras(req: Request): Record<string, string> {
   const origen = req.headers.get('origin') ?? '';
-  const permitido = ORIGEN && origen === ORIGEN ? origen : '';
+  const permitido = ORIGENES.includes(origen) ? origen : '';
   return {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
