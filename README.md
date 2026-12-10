@@ -32,3 +32,8 @@ Hoy es un botón que abre el correo redactado desde la sesión de quien agenda (
 
 ## Pruebas
 `tests/` (base de datos, funciones y reglas) y `e2e/` (Chrome real contra un simulador local). Ver `tests/package.json`.
+
+## Cómo se publica
+
+- `main`: cambios en prueba. Netlify los muestra en https://main--modulocitasproveedoressuperissste.netlify.app (vista previa, sin costo).
+- `produccion`: versión oficial. Solo cuando esta rama cambia se publica el sitio real (15 créditos de Netlify por publicación).
