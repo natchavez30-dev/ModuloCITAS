@@ -1,0 +1,7 @@
+# Configuración de funciones. Ambas validan sesión por su cuenta (login es público por diseño;
+# admin-usuarios verifica el token y los permisos en la base de datos).
+[functions.login]
+verify_jwt = false
+
+[functions.admin-usuarios]
+verify_jwt = false

@@ -1,0 +1,14 @@
+{
+  "name": "citas-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:db": "bash reset_db.sh && PGDATABASE=citas node db.test.mjs",
+    "test:funciones": "node --test funciones.test.mjs",
+    "test:edge": "bash reset_db.sh && PGDATABASE=citas node --test edge.test.mjs",
+    "test": "npm run test:db && npm run test:funciones && npm run test:edge"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}
